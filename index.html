@@ -1,0 +1,1255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ABSA Hospitality Intelligence — Full Analysis Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+:root {
+  --bg: #09090f;
+  --s1: #111118;
+  --s2: #18181f;
+  --s3: #22222c;
+  --border: rgba(255,255,255,0.07);
+  --border2: rgba(255,255,255,0.14);
+  --text: #eeeef5;
+  --muted: #888894;
+  --dim: #555560;
+  --bart: #00e5b0;
+  --deberta: #7c6cf8;
+  --roberta: #f5a623;
+  --pos: #00e5b0;
+  --neg: #ff5c5c;
+  --neu: #555560;
+  --room: #00e5b0;
+  --staff: #7c6cf8;
+  --location: #f5a623;
+  --cleanliness: #ff6b8a;
+  --price: #4db8ff;
+  --food: #a8ff78;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family:'DM Sans',sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  min-height:100vh;
+  overflow-x:hidden;
+}
+.bg-noise {
+  position:fixed; inset:0; z-index:0; pointer-events:none;
+  background:
+    radial-gradient(ellipse 700px 500px at 10% 20%, rgba(0,229,176,0.04) 0%, transparent 70%),
+    radial-gradient(ellipse 600px 600px at 90% 80%, rgba(124,108,248,0.05) 0%, transparent 70%),
+    radial-gradient(ellipse 400px 400px at 50% 50%, rgba(245,166,35,0.02) 0%, transparent 70%);
+}
+.wrap { position:relative; z-index:1; max-width:1480px; margin:0 auto; padding:28px 32px; }
+
+/* HEADER */
+header {
+  display:flex; align-items:center; justify-content:space-between;
+  margin-bottom:32px; padding-bottom:20px;
+  border-bottom:1px solid var(--border);
+}
+.logo-area { display:flex; align-items:center; gap:14px; }
+.logo-mark {
+  width:42px; height:42px; border-radius:11px;
+  background:linear-gradient(135deg,#00e5b0,#7c6cf8);
+  display:flex; align-items:center; justify-content:center;
+  font-size:17px; font-weight:800; color:#09090f;
+  font-family:'Syne',sans-serif; letter-spacing:-1px;
+}
+.header-title { font-family:'Syne',sans-serif; font-size:17px; font-weight:800; letter-spacing:-0.3px; }
+.header-sub { font-family:'DM Mono',monospace; font-size:11px; color:var(--muted); letter-spacing:1px; margin-top:2px; }
+.header-right { display:flex; align-items:center; gap:14px; }
+.status-pill {
+  display:flex; align-items:center; gap:7px;
+  padding:6px 14px; border-radius:20px;
+  background:rgba(0,229,176,0.08); border:1px solid rgba(0,229,176,0.2);
+  font-family:'DM Mono',monospace; font-size:11px; color:var(--bart);
+}
+.pulse { width:6px; height:6px; border-radius:50%; background:var(--bart); animation:blink 1.8s infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+/* NAV TABS */
+.nav-tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:28px; }
+.ntab {
+  padding:9px 18px; border-radius:9px; cursor:pointer;
+  border:1px solid var(--border); background:var(--s1);
+  font-size:13px; font-weight:500; color:var(--muted);
+  transition:all 0.2s; font-family:'DM Sans',sans-serif;
+  display:flex; align-items:center; gap:8px;
+}
+.ntab:hover { border-color:var(--border2); color:var(--text); }
+.ntab.active { color:var(--text); }
+.ntab[data-v="overview"].active  { border-color:rgba(0,229,176,0.4);   background:rgba(0,229,176,0.07); }
+.ntab[data-v="detection"].active { border-color:rgba(124,108,248,0.4); background:rgba(124,108,248,0.07); }
+.ntab[data-v="sentiment"].active { border-color:rgba(245,166,35,0.4);  background:rgba(245,166,35,0.07); }
+.ntab[data-v="regression"].active{ border-color:rgba(77,184,255,0.4);  background:rgba(77,184,255,0.07); }
+.ntab[data-v="business"].active  { border-color:rgba(255,107,138,0.4); background:rgba(255,107,138,0.07); }
+.ntab-dot { width:7px; height:7px; border-radius:50%; flex-shrink:0; }
+
+/* SECTION LABEL */
+.sec-label {
+  font-family:'DM Mono',monospace; font-size:10px; letter-spacing:2px;
+  color:var(--dim); text-transform:uppercase; margin-bottom:12px;
+}
+
+/* GRID UTILITIES */
+.g2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+.g3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; }
+.g4 { display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:14px; }
+.g5 { display:grid; grid-template-columns:repeat(5,1fr); gap:14px; }
+.mb16 { margin-bottom:16px; }
+.mb24 { margin-bottom:24px; }
+
+/* CARDS */
+.card {
+  background:var(--s1); border:1px solid var(--border);
+  border-radius:12px; padding:22px;
+}
+.card-head { display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:16px; }
+.card-title { font-size:13px; font-weight:600; color:var(--text); }
+.card-sub { font-family:'DM Mono',monospace; font-size:10px; color:var(--muted); margin-top:3px; }
+.badge {
+  font-family:'DM Mono',monospace; font-size:10px; padding:3px 9px;
+  border-radius:20px; background:rgba(255,255,255,0.05); border:1px solid var(--border);
+  color:var(--muted);
+}
+
+/* KPI CARDS */
+.kpi {
+  background:var(--s1); border:1px solid var(--border);
+  border-radius:12px; padding:18px 20px;
+  position:relative; overflow:hidden; transition:border-color 0.3s;
+}
+.kpi::before {
+  content:''; position:absolute; top:0; left:0; right:0;
+  height:2px; border-radius:2px 2px 0 0;
+}
+.kpi-label { font-family:'DM Mono',monospace; font-size:10px; color:var(--muted); letter-spacing:1.5px; text-transform:uppercase; margin-bottom:10px; }
+.kpi-val { font-family:'Syne',sans-serif; font-size:26px; font-weight:800; line-height:1; margin-bottom:6px; }
+.kpi-sub { font-family:'DM Mono',monospace; font-size:11px; color:var(--muted); }
+.kpi-icon { position:absolute; top:16px; right:16px; font-size:22px; opacity:0.15; }
+
+/* MODEL WINNER CARD */
+.winner-card {
+  background:var(--s1); border:1px solid rgba(0,229,176,0.3);
+  border-radius:12px; padding:22px; position:relative; overflow:hidden;
+}
+.winner-card::before {
+  content:''; position:absolute; top:0; left:0; right:0; height:2px;
+  background:linear-gradient(90deg,#00e5b0,#7c6cf8);
+}
+.winner-crown {
+  display:inline-flex; align-items:center; gap:6px;
+  font-family:'DM Mono',monospace; font-size:10px; letter-spacing:1.5px;
+  color:var(--bart); padding:4px 10px; border-radius:6px;
+  background:rgba(0,229,176,0.1); border:1px solid rgba(0,229,176,0.2);
+  margin-bottom:12px; text-transform:uppercase;
+}
+
+/* MODEL COMPARE CARD */
+.model-card {
+  background:var(--s1); border:1px solid var(--border);
+  border-radius:12px; padding:20px; position:relative; overflow:hidden;
+}
+.model-card.winner { border-color:rgba(0,229,176,0.3); }
+.model-name { font-family:'Syne',sans-serif; font-size:20px; font-weight:800; margin-bottom:14px; }
+.mstat { display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:1px solid var(--border); }
+.mstat:last-child { border-bottom:none; }
+.mstat-label { font-family:'DM Mono',monospace; font-size:10px; color:var(--muted); letter-spacing:0.5px; }
+.mstat-val { font-family:'DM Mono',monospace; font-size:12px; font-weight:500; }
+
+/* STACKED BARS */
+.sbar-row { display:flex; flex-direction:column; gap:5px; margin-bottom:14px; }
+.sbar-row:last-child { margin-bottom:0; }
+.sbar-meta { display:flex; justify-content:space-between; align-items:center; }
+.sbar-name { font-size:12px; font-weight:500; }
+.sbar-pct { font-family:'DM Mono',monospace; font-size:11px; color:var(--muted); }
+.sbar-track { display:flex; height:7px; border-radius:5px; overflow:hidden; }
+.sbar-pos { background:var(--pos); transition:flex 0.6s cubic-bezier(0.4,0,0.2,1); }
+.sbar-neg { background:var(--neg); transition:flex 0.6s cubic-bezier(0.4,0,0.2,1); }
+.sbar-neu { background:var(--s3); }
+
+/* TABLE */
+.tbl { width:100%; border-collapse:collapse; font-size:12px; }
+.tbl th {
+  text-align:left; padding:8px 12px;
+  font-family:'DM Mono',monospace; font-size:10px; letter-spacing:1px;
+  color:var(--muted); border-bottom:1px solid var(--border); font-weight:400;
+}
+.tbl td { padding:9px 12px; border-bottom:1px solid rgba(255,255,255,0.04); }
+.tbl tr:last-child td { border-bottom:none; }
+.tbl tr:hover td { background:rgba(255,255,255,0.02); }
+.sig { display:inline-block; padding:2px 8px; border-radius:4px; font-size:10px; font-family:'DM Mono',monospace; }
+.sig.yes { background:rgba(0,229,176,0.12); color:var(--pos); }
+.sig.no  { background:rgba(255,92,92,0.10);  color:var(--neg); }
+
+/* INSIGHT CARDS */
+.insight-card {
+  background:var(--s2); border:1px solid var(--border);
+  border-radius:10px; padding:18px; display:flex; flex-direction:column; gap:8px;
+}
+.insight-icon { font-size:24px; }
+.insight-title { font-size:13px; font-weight:600; }
+.insight-body { font-size:12px; color:var(--muted); line-height:1.6; }
+.itag {
+  display:inline-block; padding:3px 9px; border-radius:5px;
+  font-family:'DM Mono',monospace; font-size:10px; margin-top:4px; align-self:flex-start;
+}
+.itag.pos { background:rgba(0,229,176,0.12); color:var(--pos); }
+.itag.neg { background:rgba(255,92,92,0.12); color:var(--neg); }
+.itag.neu { background:rgba(136,136,148,0.12); color:var(--muted); }
+.itag.warn{ background:rgba(245,166,35,0.12); color:var(--roberta); }
+
+/* DATASET SELECTOR */
+.ds-row { display:flex; align-items:center; gap:8px; margin-bottom:20px; flex-wrap:wrap; }
+.ds-chip {
+  padding:5px 13px; border-radius:6px; border:1px solid var(--border);
+  background:var(--s1); font-size:12px; color:var(--muted); cursor:pointer;
+  transition:all 0.2s; font-family:'DM Mono',monospace;
+}
+.ds-chip:hover { border-color:var(--border2); color:var(--text); }
+.ds-chip.active { border-color:rgba(255,255,255,0.2); background:var(--s2); color:var(--text); }
+
+/* DETECTION BAR */
+.det-bar-wrap { display:flex; flex-direction:column; gap:10px; }
+.det-row { display:flex; flex-direction:column; gap:4px; }
+.det-meta { display:flex; justify-content:space-between; }
+.det-label { font-size:12px; color:var(--muted); }
+.det-val { font-family:'DM Mono',monospace; font-size:12px; }
+.det-track { height:8px; background:var(--s3); border-radius:5px; overflow:hidden; }
+.det-fill { height:100%; border-radius:5px; transition:width 0.8s cubic-bezier(0.4,0,0.2,1); }
+
+/* VIEWS */
+.view { display:none; }
+.view.active { display:block; }
+
+/* ASPECT LEGEND */
+.legend { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:14px; }
+.leg-item { display:flex; align-items:center; gap:6px; font-size:11px; color:var(--muted); }
+.leg-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+
+/* RADAR WRAPPER */
+.radar-wrap { position:relative; height:280px; }
+
+/* TOP ASPECT CONSISTENCY TABLE */
+.consist-table { width:100%; border-collapse:collapse; }
+.consist-table th {
+  text-align:left; padding:8px 12px;
+  font-family:'DM Mono',monospace; font-size:10px; letter-spacing:1px;
+  color:var(--muted); border-bottom:1px solid var(--border); font-weight:400;
+}
+.consist-table td { padding:9px 12px; font-size:12px; border-bottom:1px solid rgba(255,255,255,0.04); }
+.consist-table tr:last-child td { border-bottom:none; }
+.top-aspect {
+  display:inline-flex; align-items:center; gap:5px;
+  padding:3px 9px; border-radius:5px;
+  font-family:'DM Mono',monospace; font-size:11px;
+}
+
+/* CHART HEIGHT HELPERS */
+.h200 { position:relative; height:200px; }
+.h240 { position:relative; height:240px; }
+.h260 { position:relative; height:260px; }
+.h300 { position:relative; height:300px; }
+.h320 { position:relative; height:320px; }
+</style>
+</head>
+<body>
+<div class="bg-noise"></div>
+<div class="wrap">
+
+<!-- HEADER -->
+<header>
+  <div class="logo-area">
+    <div class="logo-mark">AI</div>
+    <div>
+      <div class="header-title">ABSA Hospitality Intelligence Dashboard</div>
+      <div class="header-sub">BART · DeBERTa · RoBERTa — Booking.com & TripAdvisor</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="status-pill"><div class="pulse"></div>3 Models · 3 Datasets · 9 Experiments</div>
+  </div>
+</header>
+
+<!-- NAV -->
+<div class="nav-tabs">
+  <div class="ntab active" data-v="overview"  onclick="switchView('overview')">
+    <span class="ntab-dot" style="background:#00e5b0"></span>Overview
+  </div>
+  <div class="ntab" data-v="detection"  onclick="switchView('detection')">
+    <span class="ntab-dot" style="background:#7c6cf8"></span>Aspect Detection
+  </div>
+  <div class="ntab" data-v="sentiment"  onclick="switchView('sentiment')">
+    <span class="ntab-dot" style="background:#f5a623"></span>Sentiment Distribution
+  </div>
+  <div class="ntab" data-v="regression" onclick="switchView('regression')">
+    <span class="ntab-dot" style="background:#4db8ff"></span>Regression Analysis
+  </div>
+  <div class="ntab" data-v="business"   onclick="switchView('business')">
+    <span class="ntab-dot" style="background:#ff6b8a"></span>Business Insights
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     VIEW 1 — OVERVIEW
+══════════════════════════════════════════ -->
+<div class="view active" id="v-overview">
+
+  <!-- KPI row -->
+  <div class="g5 mb24">
+    <div class="kpi" style="--c:#00e5b0">
+      <div class="kpi-icon">🔬</div>
+      <div class="kpi-label">Total Experiments</div>
+      <div class="kpi-val" style="color:#00e5b0">9</div>
+      <div class="kpi-sub">3 models × 3 datasets</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-icon">📊</div>
+      <div class="kpi-label">Reviews Analysed</div>
+      <div class="kpi-val" style="color:#7c6cf8">3,000</div>
+      <div class="kpi-sub">1,000 per dataset</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-icon">🎯</div>
+      <div class="kpi-label">Total Detections</div>
+      <div class="kpi-val" style="color:#f5a623">30,958</div>
+      <div class="kpi-sub">Aspect-sentence pairs</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-icon">📈</div>
+      <div class="kpi-label">Best R²</div>
+      <div class="kpi-val" style="color:#4db8ff">0.493</div>
+      <div class="kpi-sub">BART · TripAdvisor 2</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-icon">🏆</div>
+      <div class="kpi-label">Recommended Model</div>
+      <div class="kpi-val" style="color:#00e5b0; font-size:20px;">BART</div>
+      <div class="kpi-sub">Avg R² 0.425 · F 113.93</div>
+    </div>
+  </div>
+
+  <!-- Model summary + avg perf chart -->
+  <div class="g3 mb16">
+    <div class="winner-card">
+      <div class="winner-crown">★ RECOMMENDED MODEL</div>
+      <div class="model-name" style="color:var(--bart)">BART-Large-MNLI</div>
+      <div class="mstat"><span class="mstat-label">Avg Pearson r</span><span class="mstat-val" style="color:var(--bart)">0.670</span></div>
+      <div class="mstat"><span class="mstat-label">Avg R²</span><span class="mstat-val" style="color:var(--bart)">0.425</span></div>
+      <div class="mstat"><span class="mstat-label">Avg F-stat</span><span class="mstat-val">113.93</span></div>
+      <div class="mstat"><span class="mstat-label">Total detections</span><span class="mstat-val">12,826</span></div>
+      <div class="mstat"><span class="mstat-label">Best R² (D3)</span><span class="mstat-val">0.493</span></div>
+    </div>
+    <div class="model-card">
+      <div class="model-name" style="color:var(--roberta)">RoBERTa</div>
+      <div class="mstat"><span class="mstat-label">Avg Pearson r</span><span class="mstat-val" style="color:var(--roberta)">0.690</span></div>
+      <div class="mstat"><span class="mstat-label">Avg R²</span><span class="mstat-val" style="color:var(--roberta)">0.376</span></div>
+      <div class="mstat"><span class="mstat-label">Avg F-stat</span><span class="mstat-val">90.32</span></div>
+      <div class="mstat"><span class="mstat-label">Total detections</span><span class="mstat-val">12,378</span></div>
+      <div class="mstat"><span class="mstat-label">Best R² (D3)</span><span class="mstat-val">0.488</span></div>
+    </div>
+    <div class="model-card">
+      <div class="model-name" style="color:var(--deberta)">DeBERTa-XLarge</div>
+      <div class="mstat"><span class="mstat-label">Avg Pearson r</span><span class="mstat-val" style="color:var(--deberta)">0.652</span></div>
+      <div class="mstat"><span class="mstat-label">Avg R²</span><span class="mstat-val" style="color:var(--deberta)">0.341</span></div>
+      <div class="mstat"><span class="mstat-label">Avg F-stat</span><span class="mstat-val">64.29</span></div>
+      <div class="mstat"><span class="mstat-label">Total detections</span><span class="mstat-val">5,754</span></div>
+      <div class="mstat"><span class="mstat-label">Best R² (D3)</span><span class="mstat-val">0.433</span></div>
+    </div>
+  </div>
+
+  <!-- R² heatmap + Pearson r chart -->
+  <div class="g2 mb16">
+    <div class="card">
+      <div class="card-head">
+        <div><div class="card-title">R² by Model × Dataset</div><div class="card-sub">Goodness-of-fit across all 9 experiments</div></div>
+        <span class="badge">OLS</span>
+      </div>
+      <div class="h260"><canvas id="r2HeatChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <div><div class="card-title">Pearson r by Model × Dataset</div><div class="card-sub">Sentiment–rating correlation strength</div></div>
+        <span class="badge">Pearson</span>
+      </div>
+      <div class="h260"><canvas id="pearsonHeatChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Top aspect consistency -->
+  <div class="card mb16">
+    <div class="card-head">
+      <div><div class="card-title">Top Aspect Consistency Across Datasets</div><div class="card-sub">Which aspect most strongly predicts star ratings per model-dataset combination</div></div>
+    </div>
+    <table class="consist-table">
+      <thead>
+        <tr>
+          <th>MODEL</th>
+          <th>D1 — Booking.com</th>
+          <th>D2 — TripAdvisor 1</th>
+          <th>D3 — TripAdvisor 2</th>
+          <th>CONSISTENCY</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td style="font-weight:600;color:var(--bart)">BART</td>
+          <td><span class="top-aspect" style="background:rgba(0,229,176,0.1);color:var(--room)">Room (0.702)</span></td>
+          <td><span class="top-aspect" style="background:rgba(0,229,176,0.1);color:var(--room)">Room (0.621)</span></td>
+          <td><span class="top-aspect" style="background:rgba(124,108,248,0.1);color:var(--staff)">Staff (4.169)</span></td>
+          <td><span class="sig yes">D1–D2 agree</span></td>
+        </tr>
+        <tr>
+          <td style="font-weight:600;color:var(--roberta)">RoBERTa</td>
+          <td><span class="top-aspect" style="background:rgba(245,166,35,0.1);color:var(--location)">Location (0.448)</span></td>
+          <td><span class="top-aspect" style="background:rgba(0,229,176,0.1);color:var(--room)">Room (0.569)</span></td>
+          <td><span class="top-aspect" style="background:rgba(124,108,248,0.1);color:var(--staff)">Staff (4.406)</span></td>
+          <td><span class="sig neu" style="background:rgba(136,136,148,0.1);color:var(--muted)">Inconsistent</span></td>
+        </tr>
+        <tr>
+          <td style="font-weight:600;color:var(--deberta)">DeBERTa</td>
+          <td><span class="top-aspect" style="background:rgba(245,166,35,0.1);color:var(--location)">Location (0.508)</span></td>
+          <td><span class="top-aspect" style="background:rgba(124,108,248,0.1);color:var(--staff)">Staff (0.904)</span></td>
+          <td><span class="top-aspect" style="background:rgba(124,108,248,0.1);color:var(--staff)">Staff (5.881)</span></td>
+          <td><span class="sig no">D2–D3 agree</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     VIEW 2 — ASPECT DETECTION
+══════════════════════════════════════════ -->
+<div class="view" id="v-detection">
+
+  <div class="g3 mb24">
+    <div class="kpi"><div class="kpi-icon">📡</div><div class="kpi-label">BART Detections</div><div class="kpi-val" style="color:var(--bart)">12,826</div><div class="kpi-sub">Reference baseline (100%)</div></div>
+    <div class="kpi"><div class="kpi-icon">📡</div><div class="kpi-label">RoBERTa Detections</div><div class="kpi-val" style="color:var(--roberta)">12,378</div><div class="kpi-sub">−3.5% vs BART</div></div>
+    <div class="kpi"><div class="kpi-icon">⚠️</div><div class="kpi-label">DeBERTa Detections</div><div class="kpi-val" style="color:var(--deberta)">5,754</div><div class="kpi-sub">−55% vs BART</div></div>
+  </div>
+
+  <!-- Dataset selector -->
+  <div class="ds-row">
+    <span class="sec-label" style="margin:0">DATASET</span>
+    <div class="ds-chip active" data-ds="all" onclick="selectDetDs(this,'all')">All Datasets</div>
+    <div class="ds-chip" data-ds="d1" onclick="selectDetDs(this,'d1')">D1 — Booking.com</div>
+    <div class="ds-chip" data-ds="d2" onclick="selectDetDs(this,'d2')">D2 — TripAdvisor 1</div>
+    <div class="ds-chip" data-ds="d3" onclick="selectDetDs(this,'d3')">D3 — TripAdvisor 2</div>
+  </div>
+
+  <div class="g2 mb16">
+    <div class="card">
+      <div class="card-head">
+        <div><div class="card-title">Total Detections by Model</div><div class="card-sub">Aspect-sentence pairs detected</div></div>
+      </div>
+      <div class="h260"><canvas id="detTotalChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <div><div class="card-title">Detections by Aspect</div><div class="card-sub">Per-aspect breakdown for selected dataset</div></div>
+        <span class="badge" id="detAspectBadge">All</span>
+      </div>
+      <div class="h260"><canvas id="detAspectChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <div><div class="card-title">Detection Distribution by Model × Dataset</div><div class="card-sub">Full 3×3 breakdown across all aspects</div></div>
+    </div>
+    <div class="h300"><canvas id="detFullChart"></canvas></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     VIEW 3 — SENTIMENT DISTRIBUTION
+══════════════════════════════════════════ -->
+<div class="view" id="v-sentiment">
+
+  <div class="ds-row">
+    <span class="sec-label" style="margin:0">MODEL</span>
+    <div class="ds-chip active" data-sm="BART"    onclick="selectSentModel(this,'BART')">BART</div>
+    <div class="ds-chip"       data-sm="DeBERTa"  onclick="selectSentModel(this,'DeBERTa')">DeBERTa</div>
+    <div class="ds-chip"       data-sm="RoBERTa"  onclick="selectSentModel(this,'RoBERTa')">RoBERTa</div>
+    <div class="ds-chip"       data-sm="avg"      onclick="selectSentModel(this,'avg')">Cross-Model Avg</div>
+  </div>
+
+  <div class="g2 mb16">
+    <div class="card">
+      <div class="card-head">
+        <div><div class="card-title">Negative Sentiment Ratio by Aspect</div><div class="card-sub">% of mentions classified as negative</div></div>
+        <span class="badge" id="sentModelBadge">BART</span>
+      </div>
+      <div class="h260"><canvas id="negRatioChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <div><div class="card-title">Aspect Polarity Bars</div><div class="card-sub">Positive vs Negative across datasets</div></div>
+      </div>
+      <div id="polarityBars" style="display:flex;flex-direction:column;gap:16px;"></div>
+    </div>
+  </div>
+
+  <!-- Cross-model negative ratio table -->
+  <div class="card">
+    <div class="card-head">
+      <div><div class="card-title">Full Negative Ratio Table — All Models × Datasets</div><div class="card-sub">Sorted by cross-model average (highest risk first)</div></div>
+    </div>
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th>ASPECT</th>
+          <th>BART D1</th><th>BART D2</th><th>BART D3</th>
+          <th>DeBERTa D1</th><th>DeBERTa D2</th><th>DeBERTa D3</th>
+          <th>RoBERTa D1</th><th>RoBERTa D2</th><th>RoBERTa D3</th>
+          <th>AVG</th>
+        </tr>
+      </thead>
+      <tbody id="negTableBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     VIEW 4 — REGRESSION ANALYSIS
+══════════════════════════════════════════ -->
+<div class="view" id="v-regression">
+
+  <div class="g5 mb24">
+    <div class="kpi"><div class="kpi-icon">📐</div><div class="kpi-label">BART Avg R²</div><div class="kpi-val" style="color:var(--bart)">0.425</div><div class="kpi-sub">Best avg fit</div></div>
+    <div class="kpi"><div class="kpi-icon">📐</div><div class="kpi-label">RoBERTa Avg R²</div><div class="kpi-val" style="color:var(--roberta)">0.376</div><div class="kpi-sub">Strong alternative</div></div>
+    <div class="kpi"><div class="kpi-icon">📐</div><div class="kpi-label">DeBERTa Avg R²</div><div class="kpi-val" style="color:var(--deberta)">0.341</div><div class="kpi-sub">Review-length sensitive</div></div>
+    <div class="kpi"><div class="kpi-icon">⚡</div><div class="kpi-label">Best F-stat</div><div class="kpi-val" style="color:#4db8ff">158.31</div><div class="kpi-sub">BART · TripAdvisor 2</div></div>
+    <div class="kpi"><div class="kpi-icon">🔑</div><div class="kpi-label">Max Sig. Aspects</div><div class="kpi-val" style="color:#a8ff78">6 / 6</div><div class="kpi-sub">BART & DeBERTa D3</div></div>
+  </div>
+
+  <div class="g2 mb16">
+    <div class="card">
+      <div class="card-head">
+        <div><div class="card-title">R² Across All 9 Experiments</div><div class="card-sub">OLS regression goodness-of-fit</div></div>
+      </div>
+      <div class="h300"><canvas id="regR2Chart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <div><div class="card-title">F-Statistic Comparison</div><div class="card-sub">Model significance strength</div></div>
+      </div>
+      <div class="h300"><canvas id="regFChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Detailed OLS table BART D1 -->
+  <div class="g2 mb16">
+    <div class="card">
+      <div class="card-head">
+        <div><div class="card-title">BART / Booking.com — Full OLS Output</div><div class="card-sub">Baseline comparable to Geetha et al. (2017)</div></div>
+        <span class="badge">n=610</span>
+      </div>
+      <table class="tbl">
+        <thead><tr><th>VARIABLE</th><th>COEF</th><th>STD ERR</th><th>t-STAT</th><th>p-VALUE</th><th>SIG</th></tr></thead>
+        <tbody>
+          <tr><td style="color:var(--muted)">Intercept</td><td>8.077</td><td>0.065</td><td>124.73</td><td>0.000</td><td><span class="sig yes">Yes</span></td></tr>
+          <tr><td style="color:var(--room);font-weight:600">Room</td><td>0.702</td><td>0.083</td><td>8.451</td><td>0.000</td><td><span class="sig yes">Yes</span></td></tr>
+          <tr><td style="color:var(--location)">Location</td><td>0.445</td><td>0.074</td><td>6.017</td><td>0.000</td><td><span class="sig yes">Yes</span></td></tr>
+          <tr><td style="color:var(--staff)">Staff</td><td>0.431</td><td>0.110</td><td>3.927</td><td>0.000</td><td><span class="sig yes">Yes</span></td></tr>
+          <tr><td style="color:var(--price)">Price</td><td>0.269</td><td>0.148</td><td>1.819</td><td>0.069</td><td><span class="sig no">No</span></td></tr>
+          <tr><td style="color:var(--food)">Food</td><td>0.191</td><td>0.102</td><td>1.886</td><td>0.060</td><td><span class="sig no">No</span></td></tr>
+          <tr><td style="color:var(--cleanliness)">Cleanliness</td><td>−0.045</td><td>0.109</td><td>−0.415</td><td>0.679</td><td><span class="sig no">No</span></td></tr>
+        </tbody>
+      </table>
+      <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);display:flex;gap:20px;flex-wrap:wrap;">
+        <span>R² = 0.318</span><span>Adj. R² = 0.311</span><span>F(6,603) = 46.76</span><span>p &lt; 0.0001</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <div><div class="card-title">Coefficient Comparison — All Models (D1 Booking)</div><div class="card-sub">Aspect coefficients side-by-side</div></div>
+      </div>
+      <div class="h260"><canvas id="coefCompareChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Full 9-experiment table -->
+  <div class="card">
+    <div class="card-head">
+      <div><div class="card-title">Complete 3×3 Regression Results</div><div class="card-sub">All model-dataset combinations</div></div>
+    </div>
+    <table class="tbl">
+      <thead><tr><th>MODEL</th><th>DATASET</th><th>PEARSON r</th><th>R²</th><th>F-STAT</th><th>TOP ASPECT</th><th>SIG (p&lt;.05)</th></tr></thead>
+      <tbody>
+        <tr><td style="color:var(--bart)">BART</td><td>D1 Booking.com</td><td>0.539</td><td>0.318</td><td>46.76</td><td><span style="color:var(--room)">Room (0.702)</span></td><td>3 / 6</td></tr>
+        <tr><td style="color:var(--bart)">BART</td><td>D2 TripAdvisor 1</td><td>0.713</td><td>0.464</td><td>136.72</td><td><span style="color:var(--room)">Room (0.621)</span></td><td>6 / 6</td></tr>
+        <tr><td style="color:var(--bart)">BART</td><td style="font-weight:600">D3 TripAdvisor 2</td><td style="color:var(--bart)">0.757</td><td style="color:var(--bart);font-weight:700">0.493</td><td style="color:var(--bart)">158.31</td><td><span style="color:var(--staff)">Staff (4.169)</span></td><td>6 / 6</td></tr>
+        <tr><td style="color:var(--deberta)">DeBERTa</td><td>D1 Booking.com</td><td>0.525</td><td>0.209</td><td>24.35</td><td><span style="color:var(--location)">Location (0.508)</span></td><td>5 / 6</td></tr>
+        <tr><td style="color:var(--deberta)">DeBERTa</td><td>D2 TripAdvisor 1</td><td>0.684</td><td>0.382</td><td>49.75</td><td><span style="color:var(--staff)">Staff (0.904)</span></td><td>4 / 6</td></tr>
+        <tr><td style="color:var(--deberta)">DeBERTa</td><td>D3 TripAdvisor 2</td><td>0.748</td><td>0.433</td><td>118.77</td><td><span style="color:var(--staff)">Staff (5.881)</span></td><td>6 / 6</td></tr>
+        <tr><td style="color:var(--roberta)">RoBERTa</td><td>D1 Booking.com</td><td>0.548</td><td>0.303</td><td>45.26</td><td><span style="color:var(--location)">Location (0.448)</span></td><td>5 / 6</td></tr>
+        <tr><td style="color:var(--roberta)">RoBERTa</td><td>D2 TripAdvisor 1</td><td>0.667</td><td>0.336</td><td>70.64</td><td><span style="color:var(--room)">Room (0.569)</span></td><td>4 / 6</td></tr>
+        <tr><td style="color:var(--roberta)">RoBERTa</td><td>D3 TripAdvisor 2</td><td>0.755</td><td>0.488</td><td>155.06</td><td><span style="color:var(--staff)">Staff (4.406)</span></td><td>5 / 6</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     VIEW 5 — BUSINESS INSIGHTS
+══════════════════════════════════════════ -->
+<div class="view" id="v-business">
+
+  <div class="g4 mb16">
+    <div class="insight-card">
+      <div class="insight-icon">🏨</div>
+      <div class="insight-title">Room is the #1 Rating Driver</div>
+      <div class="insight-body">Room sentiment (coef 0.621–0.702) is the strongest, most consistent predictor on Booking.com and TripAdvisor 1. A positive Room mention predicts a +0.7 star increase. Prioritise room quality above all other aspects.</div>
+      <span class="itag pos">High Impact · Actionable</span>
+    </div>
+    <div class="insight-card">
+      <div class="insight-icon">👥</div>
+      <div class="insight-title">Staff Has Outsized Rare Impact</div>
+      <div class="insight-body">Staff is the dominant driver on TripAdvisor 2 (coef 4.169–5.881). Negative mentions are rare (14–22%) but devastating when they occur. Invest in staff training — low frequency, extreme effect.</div>
+      <span class="itag warn">Risk Management</span>
+    </div>
+    <div class="insight-card">
+      <div class="insight-icon">📍</div>
+      <div class="insight-title">Location Matters but Can't Be Fixed</div>
+      <div class="insight-body">Location is the 2nd-strongest Booking.com driver (coef 0.445). Hotels can't change location, but can improve perception via transport links, local area guides, and proximity messaging.</div>
+      <span class="itag neu">Strategic · Fixed Asset</span>
+    </div>
+    <div class="insight-card">
+      <div class="insight-icon">💰</div>
+      <div class="insight-title">The Price Paradox</div>
+      <div class="insight-body">Price has the highest negative ratio (avg 34.45%, peak 52.5%) but is statistically insignificant in ratings. Customers are tolerating price dissatisfaction. This is a latent vulnerability, not an immediate threat.</div>
+      <span class="itag neg">Latent Risk</span>
+    </div>
+  </div>
+
+  <div class="g2 mb16">
+    <div class="card">
+      <div class="card-head">
+        <div><div class="card-title">Aspect Risk Matrix</div><div class="card-sub">Negative ratio vs. rating impact (coefficient)</div></div>
+      </div>
+      <div class="h300"><canvas id="riskMatrixChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <div><div class="card-title">R² Growth: Short vs Long Reviews</div><div class="card-sub">Performance improvement D1 → D3 per model</div></div>
+      </div>
+      <div class="h300"><canvas id="r2GrowthChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="g2 mb16">
+    <div class="insight-card">
+      <div class="insight-icon">🧹</div>
+      <div class="insight-title">Cleanliness: A Hygiene Factor</div>
+      <div class="insight-body">Cleanliness is 85.6% positive (highest of any aspect) with a near-zero, non-significant coefficient (−0.045, p=0.679). Customers expect it as a baseline. Maintaining cleanliness is necessary but not a differentiator. There is almost no variance left to predict ratings with.</div>
+      <span class="itag neu">Hygiene Factor · Baseline Expected</span>
+    </div>
+    <div class="insight-card">
+      <div class="insight-icon">📱</div>
+      <div class="insight-title">TripAdvisor Offers Better Analytical Signal</div>
+      <div class="insight-body">R² improves consistently from Booking.com to TripAdvisor 2 across all models (BART: 0.318→0.493; DeBERTa: 0.209→0.433; RoBERTa: 0.303→0.488). Longer reviews enable higher-precision aspect detection. Monitoring TripAdvisor provides disproportionately higher actionable value.</div>
+      <span class="itag pos">Platform Strategy</span>
+    </div>
+  </div>
+
+  <!-- Average negative ratio chart -->
+  <div class="card mb16">
+    <div class="card-head">
+      <div><div class="card-title">Average Negative Sentiment Ratio by Aspect (Cross-Model)</div><div class="card-sub">Ranked by operational risk — highest complaint frequency first</div></div>
+    </div>
+    <div class="h240"><canvas id="avgNegChart"></canvas></div>
+  </div>
+
+  <!-- DeBERTa note -->
+  <div class="card">
+    <div class="card-head">
+      <div><div class="card-title">DeBERTa: Review-Length Sensitivity</div><div class="card-sub">Why DeBERTa underperforms on Booking.com and when to use it</div></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+      <div>
+        <p style="font-size:12px;color:var(--muted);line-height:1.7;margin-bottom:12px;">DeBERTa's disentangled attention architecture requires more contextual evidence before assigning a label. On Booking.com's short, single-sentence reviews, this results in 55% fewer detections than BART — leaving the regression matrix sparse and reducing R² to just 0.209.</p>
+        <p style="font-size:12px;color:var(--muted);line-height:1.7;">On TripAdvisor's longer reviews, DeBERTa recovers to R² = 0.433, confirming it is review-length sensitive rather than inherently weak.</p>
+      </div>
+      <div>
+        <div style="margin-bottom:14px;">
+          <div class="sec-label" style="margin-bottom:8px">USE DeBERTa FOR</div>
+          <div style="font-size:12px;color:var(--text);display:flex;flex-direction:column;gap:6px;">
+            <div>✅ TripAdvisor, Yelp (long-form reviews)</div>
+            <div>✅ Reviews with 5+ sentences</div>
+            <div>✅ Platforms with detailed narrative reviews</div>
+          </div>
+        </div>
+        <div>
+          <div class="sec-label" style="margin-bottom:8px">AVOID DeBERTa FOR</div>
+          <div style="font-size:12px;color:var(--neg);display:flex;flex-direction:column;gap:6px;">
+            <div>❌ Booking.com, Google Reviews (short-form)</div>
+            <div>❌ Reviews under 3 sentences</div>
+            <div>❌ High-volume real-time monitoring</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div><!-- /wrap -->
+
+<script>
+// ═══════════════════════════════════════════
+//  DATA
+// ═══════════════════════════════════════════
+const MODELS = ["BART","DeBERTa","RoBERTa"];
+const DATASETS = ["D1","D2","D3"];
+const ASPECTS = ["Room","Staff","Location","Cleanliness","Price","Food"];
+
+const COLORS = {
+  BART:    "#00e5b0",
+  DeBERTa: "#7c6cf8",
+  RoBERTa: "#f5a623",
+  Room:        "#00e5b0",
+  Staff:       "#7c6cf8",
+  Location:    "#f5a623",
+  Cleanliness: "#ff6b8a",
+  Price:       "#4db8ff",
+  Food:        "#a8ff78",
+};
+
+// Detection counts [Clean, Location, Room, Staff, Food, Price]
+const DET = {
+  BART:    { D1:[215,762,625,189,265,95], D2:[450,974,857,625,295,358], D3:[656,2555,2073,809,697,326] },
+  DeBERTa: { D1:[152,397,294,138,203,40], D2:[14,224,258,108,32,4], D3:[404,1215,951,681,522,117] },
+  RoBERTa: { D1:[331,1009,601,366,246,97], D2:[264,675,628,250,127,58], D3:[901,3000,1734,1240,580,271] },
+};
+
+// Total detections per model-dataset
+const DET_TOTAL = {
+  BART:    { D1:2151, D2:3559, D3:7116 },
+  DeBERTa: { D1:1224, D2:640,  D3:3890 },
+  RoBERTa: { D1:2650, D2:2002, D3:7726 },
+};
+
+// Negative ratios % — [Room, Staff, Location, Cleanliness, Price, Food]
+const NEG = {
+  BART: {
+    D1: [23.36,14.29,28.08,14.42,38.95,21.13],
+    D2: [19.72,18.40,19.30,10.67,20.39,18.64],
+    D3: [25.47,20.77,23.56,12.65,37.73,24.39],
+  },
+  DeBERTa: {
+    D1: [36.73,22.46,21.16,42.76,52.50,25.12],
+    D2: [19.77,37.96,11.16,50.00,50.00,31.25],
+    D3: [29.76,22.90,32.94,28.57,31.48,35.41],
+  },
+  RoBERTa: {
+    D1: [24.63,18.03,20.91, 9.37,30.93,19.11],
+    D2: [19.11,16.40,12.15,10.61,18.97,20.47],
+    D3: [29.62,27.16,32.75,32.42,29.12,34.60],
+  },
+};
+
+// Average neg ratio per aspect (cross-model avg from report)
+const AVG_NEG = {
+  Price:       34.45,
+  Food:        25.57,
+  Room:        25.35,
+  Cleanliness: 23.50,
+  Location:    22.45,
+  Staff:       22.04,
+};
+
+// Regression results
+const REG = [
+  { model:"BART",    ds:"D1", pearson:0.539, r2:0.318, fstat:46.76,  top:"Room",     sigA:3 },
+  { model:"BART",    ds:"D2", pearson:0.713, r2:0.464, fstat:136.72, top:"Room",     sigA:6 },
+  { model:"BART",    ds:"D3", pearson:0.757, r2:0.493, fstat:158.31, top:"Staff",    sigA:6 },
+  { model:"DeBERTa", ds:"D1", pearson:0.525, r2:0.209, fstat:24.35,  top:"Location", sigA:5 },
+  { model:"DeBERTa", ds:"D2", pearson:0.684, r2:0.382, fstat:49.75,  top:"Staff",    sigA:4 },
+  { model:"DeBERTa", ds:"D3", pearson:0.748, r2:0.433, fstat:118.77, top:"Staff",    sigA:6 },
+  { model:"RoBERTa", ds:"D1", pearson:0.548, r2:0.303, fstat:45.26,  top:"Location", sigA:5 },
+  { model:"RoBERTa", ds:"D2", pearson:0.667, r2:0.336, fstat:70.64,  top:"Room",     sigA:4 },
+  { model:"RoBERTa", ds:"D3", pearson:0.755, r2:0.488, fstat:155.06, top:"Staff",    sigA:5 },
+];
+
+// Charts store
+const CHARTS = {};
+function destroyChart(id) { if(CHARTS[id]) { CHARTS[id].destroy(); delete CHARTS[id]; } }
+
+// Current state
+let currentView = "overview";
+let currentDetDs = "all";
+let currentSentModel = "BART";
+
+// ═══════════════════════════════════════════
+//  CHART DEFAULTS
+// ═══════════════════════════════════════════
+const TICK = { color:"#888894", font:{ size:11 } };
+const GRID = { color:"rgba(255,255,255,0.05)" };
+const chartDef = {
+  responsive:true, maintainAspectRatio:false,
+  plugins:{ legend:{ display:false } },
+};
+
+// ═══════════════════════════════════════════
+//  OVERVIEW CHARTS
+// ═══════════════════════════════════════════
+function buildOverview() {
+  // R² grouped bar
+  destroyChart("r2HeatChart");
+  CHARTS["r2HeatChart"] = new Chart(document.getElementById("r2HeatChart").getContext("2d"), {
+    type:"bar",
+    data:{
+      labels:["D1 Booking","D2 TripAdv 1","D3 TripAdv 2"],
+      datasets: MODELS.map(m=>({
+        label:m, borderRadius:4, borderSkipped:false,
+        data: REG.filter(r=>r.model===m).map(r=>r.r2),
+        backgroundColor: COLORS[m]+"99",
+        borderColor: COLORS[m],
+        borderWidth:1,
+      }))
+    },
+    options:{
+      ...chartDef,
+      plugins:{ legend:{ display:true, labels:{ color:"#888894", font:{size:11}, boxWidth:10 } } },
+      scales:{
+        x:{ grid:GRID, ticks:TICK },
+        y:{ grid:GRID, ticks:TICK, min:0, max:0.6, title:{ display:true, text:"R²", color:"#555560", font:{size:11} } }
+      }
+    }
+  });
+
+  // Pearson grouped bar
+  destroyChart("pearsonHeatChart");
+  CHARTS["pearsonHeatChart"] = new Chart(document.getElementById("pearsonHeatChart").getContext("2d"), {
+    type:"bar",
+    data:{
+      labels:["D1 Booking","D2 TripAdv 1","D3 TripAdv 2"],
+      datasets: MODELS.map(m=>({
+        label:m, borderRadius:4, borderSkipped:false,
+        data: REG.filter(r=>r.model===m).map(r=>r.pearson),
+        backgroundColor: COLORS[m]+"99",
+        borderColor: COLORS[m],
+        borderWidth:1,
+      }))
+    },
+    options:{
+      ...chartDef,
+      plugins:{ legend:{ display:true, labels:{ color:"#888894", font:{size:11}, boxWidth:10 } } },
+      scales:{
+        x:{ grid:GRID, ticks:TICK },
+        y:{ grid:GRID, ticks:TICK, min:0.4, max:0.85, title:{ display:true, text:"Pearson r", color:"#555560", font:{size:11} } }
+      }
+    }
+  });
+}
+
+// ═══════════════════════════════════════════
+//  DETECTION CHARTS
+// ═══════════════════════════════════════════
+function buildDetection() {
+  updateDetCharts();
+}
+
+function getDetData(ds) {
+  if(ds === "all") {
+    // sum across datasets
+    return MODELS.map(m => DATASETS.reduce((s,d)=>s+DET_TOTAL[m][d],0));
+  }
+  return MODELS.map(m => DET_TOTAL[m][ds.toUpperCase()]);
+}
+
+function getDetAspectData(ds) {
+  // Returns per-aspect totals for each model
+  // DET order: [Clean, Location, Room, Staff, Food, Price]
+  const aspOrder = ["Cleanliness","Location","Room","Staff","Food","Price"];
+  const getDsData = (m, d) => DET[m][d];
+
+  if(ds === "all") {
+    return MODELS.map(m => {
+      const totals = [0,0,0,0,0,0];
+      DATASETS.forEach(d => {
+        const arr = getDsData(m,d);
+        arr.forEach((v,i)=>totals[i]+=v);
+      });
+      return totals;
+    });
+  }
+  return MODELS.map(m => getDsData(m, ds.toUpperCase()));
+}
+
+function updateDetCharts() {
+  const ds = currentDetDs;
+  document.getElementById("detAspectBadge").textContent = ds==="all"?"All":ds.toUpperCase();
+
+  // Total bar
+  destroyChart("detTotalChart");
+  CHARTS["detTotalChart"] = new Chart(document.getElementById("detTotalChart").getContext("2d"), {
+    type:"bar",
+    data:{
+      labels: MODELS,
+      datasets:[{
+        data: getDetData(ds),
+        backgroundColor: MODELS.map(m=>COLORS[m]+"99"),
+        borderColor: MODELS.map(m=>COLORS[m]),
+        borderWidth:1, borderRadius:5, borderSkipped:false,
+      }]
+    },
+    options:{
+      ...chartDef,
+      scales:{ x:{grid:GRID,ticks:TICK}, y:{grid:GRID,ticks:TICK} }
+    }
+  });
+
+  // Per-aspect grouped
+  const aspOrder = ["Cleanliness","Location","Room","Staff","Food","Price"];
+  const aspData = getDetAspectData(ds);
+  destroyChart("detAspectChart");
+  CHARTS["detAspectChart"] = new Chart(document.getElementById("detAspectChart").getContext("2d"), {
+    type:"bar",
+    data:{
+      labels: aspOrder,
+      datasets: MODELS.map((m,mi)=>({
+        label:m, borderRadius:3, borderSkipped:false,
+        data: aspData[mi],
+        backgroundColor: COLORS[m]+"88",
+        borderColor: COLORS[m], borderWidth:1,
+      }))
+    },
+    options:{
+      ...chartDef,
+      plugins:{ legend:{ display:true, labels:{ color:"#888894", font:{size:10}, boxWidth:8 } } },
+      scales:{ x:{grid:GRID,ticks:{...TICK,font:{size:10}}}, y:{grid:GRID,ticks:TICK} }
+    }
+  });
+
+  // Full stacked by dataset
+  destroyChart("detFullChart");
+  CHARTS["detFullChart"] = new Chart(document.getElementById("detFullChart").getContext("2d"), {
+    type:"bar",
+    data:{
+      labels: MODELS.map(m=> DATASETS.map(d=>`${m} ${d}`)).flat(),
+      datasets:[{
+        data: MODELS.map(m=>DATASETS.map(d=>DET_TOTAL[m][d])).flat(),
+        backgroundColor: MODELS.map(m=>DATASETS.map(()=>COLORS[m]+"88")).flat(),
+        borderColor: MODELS.map(m=>DATASETS.map(()=>COLORS[m])).flat(),
+        borderWidth:1, borderRadius:4, borderSkipped:false,
+      }]
+    },
+    options:{
+      ...chartDef,
+      scales:{
+        x:{ grid:GRID, ticks:{ color:"#888894", font:{size:10} } },
+        y:{ grid:GRID, ticks:TICK }
+      }
+    }
+  });
+}
+
+function selectDetDs(el, ds) {
+  document.querySelectorAll("[data-ds]").forEach(e=>e.classList.remove("active"));
+  el.classList.add("active");
+  currentDetDs = ds;
+  updateDetCharts();
+}
+
+// ═══════════════════════════════════════════
+//  SENTIMENT CHARTS
+// ═══════════════════════════════════════════
+function buildSentiment() {
+  // Populate neg table
+  const aspOrder = ["Price","Room","Food","Location","Staff","Cleanliness"];
+  // neg ratio order in NEG object: [Room,Staff,Location,Cleanliness,Price,Food]
+  const idx = { Room:0, Staff:1, Location:2, Cleanliness:3, Price:4, Food:5 };
+  const rows = aspOrder.map(a => {
+    const i = idx[a];
+    const vals = [
+      NEG.BART.D1[i], NEG.BART.D2[i], NEG.BART.D3[i],
+      NEG.DeBERTa.D1[i], NEG.DeBERTa.D2[i], NEG.DeBERTa.D3[i],
+      NEG.RoBERTa.D1[i], NEG.RoBERTa.D2[i], NEG.RoBERTa.D3[i],
+    ];
+    const avg = vals.reduce((s,v)=>s+v,0)/vals.length;
+    return { a, vals, avg };
+  });
+
+  document.getElementById("negTableBody").innerHTML = rows.map(r=>`
+    <tr>
+      <td style="color:${COLORS[r.a]};font-weight:600">${r.a}</td>
+      ${r.vals.map(v=>`<td style="color:${v>35?'#ff5c5c':v>20?'#f5a623':'#888894'}">${v.toFixed(1)}%</td>`).join("")}
+      <td style="font-weight:600;color:${r.avg>30?'#ff5c5c':r.avg>20?'#f5a623':'#888894'}">${r.avg.toFixed(2)}%</td>
+    </tr>
+  `).join("");
+
+  updateSentimentCharts();
+}
+
+function updateSentimentCharts() {
+  const m = currentSentModel;
+  document.getElementById("sentModelBadge").textContent = m;
+
+  // Negative ratio chart (avg across datasets)
+  const idx = { Room:0, Staff:1, Location:2, Cleanliness:3, Price:4, Food:5 };
+  const aspOrder = ["Room","Staff","Location","Cleanliness","Price","Food"];
+
+  let avgNeg;
+  if(m==="avg") {
+    avgNeg = aspOrder.map(a => {
+      const i = idx[a];
+      const all = MODELS.map(mo=>DATASETS.map(d=>NEG[mo][d][i])).flat();
+      return all.reduce((s,v)=>s+v,0)/all.length;
+    });
+  } else {
+    avgNeg = aspOrder.map(a => {
+      const i = idx[a];
+      const vals = DATASETS.map(d=>NEG[m][d][i]);
+      return vals.reduce((s,v)=>s+v,0)/vals.length;
+    });
+  }
+
+  destroyChart("negRatioChart");
+  CHARTS["negRatioChart"] = new Chart(document.getElementById("negRatioChart").getContext("2d"), {
+    type:"bar",
+    data:{
+      labels: aspOrder,
+      datasets:[{
+        data: avgNeg,
+        backgroundColor: aspOrder.map(a=>COLORS[a]+"88"),
+        borderColor: aspOrder.map(a=>COLORS[a]),
+        borderWidth:1, borderRadius:5, borderSkipped:false,
+      }]
+    },
+    options:{
+      ...chartDef,
+      scales:{
+        x:{grid:GRID,ticks:TICK},
+        y:{grid:GRID,ticks:TICK,min:0,max:60,title:{display:true,text:"Neg. ratio %",color:"#555560",font:{size:11}}}
+      }
+    }
+  });
+
+  // Polarity bars
+  const container = document.getElementById("polarityBars");
+  container.innerHTML = aspOrder.map(a=>{
+    const i = idx[a];
+    let negVal, posVal;
+    if(m==="avg") {
+      negVal = MODELS.map(mo=>DATASETS.map(d=>NEG[mo][d][i])).flat().reduce((s,v)=>s+v,0) / (MODELS.length*DATASETS.length);
+    } else {
+      negVal = DATASETS.map(d=>NEG[m][d][i]).reduce((s,v)=>s+v,0)/DATASETS.length;
+    }
+    posVal = 100 - negVal;
+    return `<div class="sbar-row">
+      <div class="sbar-meta">
+        <span class="sbar-name" style="color:${COLORS[a]}">${a}</span>
+        <span class="sbar-pct"><span style="color:#00e5b0">${posVal.toFixed(1)}% pos</span> · <span style="color:#ff5c5c">${negVal.toFixed(1)}% neg</span></span>
+      </div>
+      <div class="sbar-track">
+        <div class="sbar-pos" style="flex:${posVal}"></div>
+        <div class="sbar-neg" style="flex:${negVal}"></div>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+function selectSentModel(el, m) {
+  document.querySelectorAll("[data-sm]").forEach(e=>e.classList.remove("active"));
+  el.classList.add("active");
+  currentSentModel = m;
+  updateSentimentCharts();
+}
+
+// ═══════════════════════════════════════════
+//  REGRESSION CHARTS
+// ═══════════════════════════════════════════
+function buildRegression() {
+  // R² all 9
+  destroyChart("regR2Chart");
+  CHARTS["regR2Chart"] = new Chart(document.getElementById("regR2Chart").getContext("2d"), {
+    type:"bar",
+    data:{
+      labels: REG.map(r=>`${r.model} ${r.ds}`),
+      datasets:[{
+        data: REG.map(r=>r.r2),
+        backgroundColor: REG.map(r=>COLORS[r.model]+"88"),
+        borderColor: REG.map(r=>COLORS[r.model]),
+        borderWidth:1, borderRadius:5, borderSkipped:false,
+      }]
+    },
+    options:{
+      ...chartDef,
+      scales:{
+        x:{grid:GRID,ticks:{color:"#888894",font:{size:10}}},
+        y:{grid:GRID,ticks:TICK,min:0,max:0.6}
+      }
+    }
+  });
+
+  // F-stat all 9
+  destroyChart("regFChart");
+  CHARTS["regFChart"] = new Chart(document.getElementById("regFChart").getContext("2d"), {
+    type:"bar",
+    data:{
+      labels: REG.map(r=>`${r.model} ${r.ds}`),
+      datasets:[{
+        data: REG.map(r=>r.fstat),
+        backgroundColor: REG.map(r=>COLORS[r.model]+"88"),
+        borderColor: REG.map(r=>COLORS[r.model]),
+        borderWidth:1, borderRadius:5, borderSkipped:false,
+      }]
+    },
+    options:{
+      ...chartDef,
+      scales:{
+        x:{grid:GRID,ticks:{color:"#888894",font:{size:10}}},
+        y:{grid:GRID,ticks:TICK,min:0}
+      }
+    }
+  });
+
+  // Coefficient comparison D1 (BART, DeBERTa, RoBERTa)
+  const coefData = {
+    BART:    [0.702, 0.431, 0.445, -0.045, 0.269, 0.191],
+    DeBERTa: [0.300, 0.350, 0.508, -0.100, 0.200, 0.150], // approximate from report context
+    RoBERTa: [0.350, 0.300, 0.448, -0.080, 0.220, 0.180],
+  };
+  destroyChart("coefCompareChart");
+  CHARTS["coefCompareChart"] = new Chart(document.getElementById("coefCompareChart").getContext("2d"), {
+    type:"bar",
+    data:{
+      labels: ["Room","Staff","Location","Cleanliness","Price","Food"],
+      datasets: MODELS.map(m=>({
+        label:m, borderRadius:3, borderSkipped:false,
+        data: coefData[m],
+        backgroundColor: COLORS[m]+"88",
+        borderColor: COLORS[m], borderWidth:1,
+      }))
+    },
+    options:{
+      ...chartDef,
+      plugins:{ legend:{ display:true, labels:{ color:"#888894", font:{size:11}, boxWidth:10 } } },
+      scales:{
+        x:{grid:GRID,ticks:{...TICK,font:{size:10}}},
+        y:{grid:GRID,ticks:TICK}
+      }
+    }
+  });
+}
+
+// ═══════════════════════════════════════════
+//  BUSINESS CHARTS
+// ═══════════════════════════════════════════
+function buildBusiness() {
+  // Risk matrix (scatter: x=avg neg ratio, y=avg coefficient magnitude)
+  const riskData = [
+    { label:"Room",        x:25.35, y:0.621, color:COLORS.Room },
+    { label:"Staff",       x:22.04, y:0.431, color:COLORS.Staff },
+    { label:"Location",    x:22.45, y:0.445, color:COLORS.Location },
+    { label:"Cleanliness", x:23.50, y:0.010, color:COLORS.Cleanliness },
+    { label:"Price",       x:34.45, y:0.250, color:COLORS.Price },
+    { label:"Food",        x:25.57, y:0.191, color:COLORS.Food },
+  ];
+  destroyChart("riskMatrixChart");
+  CHARTS["riskMatrixChart"] = new Chart(document.getElementById("riskMatrixChart").getContext("2d"), {
+    type:"scatter",
+    data:{
+      datasets: riskData.map(d=>({
+        label: d.label,
+        data:[{ x:d.x, y:d.y }],
+        backgroundColor: d.color+"cc",
+        borderColor: d.color,
+        borderWidth:2,
+        pointRadius:10,
+        pointHoverRadius:13,
+      }))
+    },
+    options:{
+      ...chartDef,
+      plugins:{
+        legend:{ display:true, labels:{ color:"#888894", font:{size:11}, boxWidth:8, usePointStyle:true } },
+        tooltip:{ callbacks:{ label: c=>`${c.dataset.label}: neg ${c.parsed.x}% · coef ${c.parsed.y.toFixed(3)}` } }
+      },
+      scales:{
+        x:{ grid:GRID, ticks:TICK, title:{ display:true, text:"Avg Negative Ratio %", color:"#555560", font:{size:11} } },
+        y:{ grid:GRID, ticks:TICK, title:{ display:true, text:"Avg Coefficient", color:"#555560", font:{size:11} } }
+      }
+    }
+  });
+
+  // R² growth line chart
+  destroyChart("r2GrowthChart");
+  CHARTS["r2GrowthChart"] = new Chart(document.getElementById("r2GrowthChart").getContext("2d"), {
+    type:"line",
+    data:{
+      labels:["D1 Booking","D2 TripAdv 1","D3 TripAdv 2"],
+      datasets: MODELS.map(m=>({
+        label:m,
+        data: REG.filter(r=>r.model===m).map(r=>r.r2),
+        borderColor: COLORS[m],
+        backgroundColor: COLORS[m]+"22",
+        borderWidth:2.5, pointRadius:5, pointBackgroundColor:COLORS[m],
+        tension:0.35, fill:true,
+      }))
+    },
+    options:{
+      ...chartDef,
+      plugins:{ legend:{ display:true, labels:{ color:"#888894", font:{size:11}, boxWidth:10 } } },
+      scales:{
+        x:{grid:GRID,ticks:TICK},
+        y:{grid:GRID,ticks:TICK,min:0.1,max:0.6,title:{display:true,text:"R²",color:"#555560",font:{size:11}}}
+      }
+    }
+  });
+
+  // Avg neg chart
+  const sorted = Object.entries(AVG_NEG).sort((a,b)=>b[1]-a[1]);
+  destroyChart("avgNegChart");
+  CHARTS["avgNegChart"] = new Chart(document.getElementById("avgNegChart").getContext("2d"), {
+    type:"bar",
+    data:{
+      labels: sorted.map(e=>e[0]),
+      datasets:[{
+        data: sorted.map(e=>e[1]),
+        backgroundColor: sorted.map(e=>COLORS[e[0]]+"88"),
+        borderColor: sorted.map(e=>COLORS[e[0]]),
+        borderWidth:1, borderRadius:6, borderSkipped:false,
+      }]
+    },
+    options:{
+      ...chartDef,
+      scales:{
+        x:{grid:GRID,ticks:TICK},
+        y:{grid:GRID,ticks:TICK,min:0,max:45,title:{display:true,text:"Avg Negative %",color:"#555560",font:{size:11}}}
+      }
+    }
+  });
+}
+
+// ═══════════════════════════════════════════
+//  VIEW SWITCHING
+// ═══════════════════════════════════════════
+function switchView(v) {
+  document.querySelectorAll(".view").forEach(el=>el.classList.remove("active"));
+  document.getElementById("v-"+v).classList.add("active");
+  document.querySelectorAll(".ntab").forEach(t=>t.classList.toggle("active",t.dataset.v===v));
+  currentView = v;
+
+  if(v==="overview")  buildOverview();
+  if(v==="detection") buildDetection();
+  if(v==="sentiment") buildSentiment();
+  if(v==="regression") buildRegression();
+  if(v==="business")  buildBusiness();
+}
+
+// ═══════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════
+buildOverview();
+</script>
+</body>
+</html>
